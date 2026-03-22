@@ -1,0 +1,348 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>لوحة تحكم وصلني | طلبات المطعم</title>
+    <link href="https://fonts.googleapis.com/css2?family=Tajawal:wght@400;500;700&display=swap" rel="stylesheet">
+    <style>
+        :root {
+            --primary: #ff4757;
+            --bg: #0f172a;
+            --card-bg: rgba(30, 41, 59, 0.8);
+            --text: #f8fafc;
+            --muted: #94a3b8;
+            --accent: #2ed573;
+            --border: rgba(255,255,255,0.06);
+        }
+        * { box-sizing: border-box; }
+        body {
+            font-family: 'Tajawal', sans-serif;
+            background: radial-gradient(ellipse at top right, #1e293b 0%, #0f172a 60%);
+            color: var(--text);
+            margin: 0;
+            padding: 24px 20px;
+            min-height: 100vh;
+        }
+        .container { max-width: 1300px; margin: 0 auto; }
+
+        /* ─── Header ─── */
+        header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 36px;
+            padding-bottom: 20px;
+            border-bottom: 1px solid var(--border);
+        }
+        h1 {
+            font-size: 1.9rem;
+            margin: 0;
+            background: linear-gradient(to left, var(--primary), #ffa502);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            background-clip: text;
+        }
+        .conn-status { display: flex; align-items: center; gap: 12px; }
+
+        /* ─── Stats ─── */
+        .stats {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+            gap: 16px;
+            margin-bottom: 36px;
+        }
+        .stat-card {
+            background: var(--card-bg);
+            backdrop-filter: blur(12px);
+            padding: 20px;
+            border-radius: 16px;
+            border: 1px solid var(--border);
+            text-align: center;
+        }
+        .stat-card h3 { margin: 0 0 10px; font-size: 0.9rem; color: var(--muted); }
+        .stat-num { font-size: 2rem; font-weight: 700; }
+
+        /* ─── QR Card ─── */
+        .qr-card {
+            background: rgba(255, 71, 87, 0.05);
+            border: 2px dashed var(--primary);
+            border-radius: 16px;
+            padding: 28px;
+            margin-bottom: 28px;
+            text-align: center;
+        }
+        .qr-card h2 { color: var(--primary); margin-top: 0; }
+        .qr-card img { border-radius: 12px; }
+
+        /* ─── Table ─── */
+        .order-table {
+            width: 100%;
+            border-collapse: separate;
+            border-spacing: 0 8px;
+        }
+        .order-table th {
+            text-align: right;
+            padding: 12px 16px;
+            color: var(--muted);
+            font-weight: 500;
+            font-size: 0.85rem;
+        }
+        .order-row {
+            background: var(--card-bg);
+            backdrop-filter: blur(10px);
+            transition: transform 0.15s, background 0.15s;
+        }
+        .order-row:hover {
+            transform: translateX(-3px);
+            background: rgba(30, 41, 59, 0.95);
+        }
+        .order-row td {
+            padding: 16px;
+            border-top: 1px solid var(--border);
+            border-bottom: 1px solid var(--border);
+            vertical-align: middle;
+        }
+        .order-row td:first-child {
+            border-right: 1px solid var(--border);
+            border-radius: 0 14px 14px 0;
+        }
+        .order-row td:last-child {
+            border-left: 1px solid var(--border);
+            border-radius: 14px 0 0 14px;
+        }
+
+        /* ─── Status Badges ─── */
+        .badge {
+            display: inline-block;
+            padding: 5px 12px;
+            border-radius: 20px;
+            font-size: 0.82rem;
+            font-weight: 500;
+            white-space: nowrap;
+        }
+        .badge-PENDING           { background: rgba(255,165,2,0.12);  color: #ffa502; }
+        .badge-READY_FOR_CONFIRMATION { background: rgba(255,71,87,0.12); color: #ff4757; }
+        .badge-PREPARING         { background: rgba(93,156,236,0.12); color: #5d9cf0; }
+        .badge-WITH_COURIER      { background: rgba(156,136,255,0.12);color: #9c88ff; }
+        .badge-DELIVERED         { background: rgba(46,213,115,0.12); color: var(--accent); }
+
+        .status-label {
+            display: flex;
+            flex-direction: column;
+            gap: 8px;
+        }
+
+        /* ─── Status Actions ─── */
+        .status-actions { display: flex; flex-wrap: wrap; gap: 5px; margin-top: 4px; }
+        .btn-status {
+            padding: 4px 9px;
+            font-size: 0.75rem;
+            font-family: 'Tajawal', sans-serif;
+            border-radius: 6px;
+            border: 1px solid var(--border);
+            background: rgba(255,255,255,0.04);
+            color: var(--muted);
+            cursor: pointer;
+            transition: all 0.18s;
+        }
+        .btn-status:hover { background: rgba(255,255,255,0.15); color: white; }
+        .btn-status.active { border-color: var(--accent); color: var(--accent); background: rgba(46,213,115,0.1); }
+
+        /* ─── Audio Player ─── */
+        .audio-wrap {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            background: rgba(29,185,84,0.08);
+            border: 1px solid rgba(29,185,84,0.2);
+            border-radius: 10px;
+            padding: 6px 10px;
+        }
+        .audio-wrap span { font-size: 0.8rem; color: #1DB954; white-space: nowrap; }
+        audio {
+            height: 28px;
+            flex: 1;
+            min-width: 120px;
+            max-width: 220px;
+        }
+
+        /* ─── Empty State ─── */
+        .empty-state {
+            text-align: center;
+            padding: 80px 0;
+            color: var(--muted);
+            font-size: 1rem;
+        }
+
+        /* ─── Refresh Badge ─── */
+        .refresh-badge {
+            font-size: 0.75rem;
+            color: var(--muted);
+            display: flex;
+            align-items: center;
+            gap: 6px;
+        }
+        #countdown { color: var(--accent); font-weight: bold; }
+    </style>
+</head>
+<body>
+    <div class="container">
+
+        <!-- ─── Header ─── -->
+        <header>
+            <div>
+                <h1>🍔 وصلني | لوحة التحكم</h1>
+                <div class="refresh-badge">تحديث تلقائي كل <span id="countdown">30</span> ثانية</div>
+            </div>
+            <div class="conn-status">
+                <% if (botState.connected) { %>
+                    <span style="color: var(--accent); font-weight: bold;">متصل 🟢</span>
+                    <a href="/restart-bot" style="color: var(--muted); font-size: 0.8rem; text-decoration: none;" onclick="return confirm('هل أنت متأكد من رغبتك في قطع الاتصال؟')">قطع الاتصال 🔄</a>
+                <% } else if (botState.qr) { %>
+                    <span style="color: #ffa502; font-weight: bold;">بانتظار الربط 🟡</span>
+                <% } else { %>
+                    <span style="color: #64748b; font-weight: bold;">غير متصل 🔴</span>
+                    <a href="/restart-bot" style="color: var(--muted); font-size: 0.8rem; text-decoration: none;">إعادة التشغيل 🔄</a>
+                <% } %>
+            </div>
+        </header>
+
+        <!-- ─── QR Code ─── -->
+        <% if (!botState.connected && botState.qr) { %>
+        <div class="qr-card">
+            <h2>يرجى مسح كود QR للربط بالواتساب</h2>
+            <div style="background: white; padding: 14px; display: inline-block; border-radius: 12px; margin: 10px 0;">
+                <img src="https://api.qrserver.com/v1/create-qr-code/?size=250x250&data=<%= encodeURIComponent(botState.qr) %>" alt="QR Code">
+            </div>
+            <p style="color: var(--muted);">افتح واتساب على هاتفك &laquo; الأجهزة المرتبطة &laquo; ربط جهاز</p>
+            <p style="font-size: 0.85rem; color: #64748b;">بعد المسح ستتحول الحالة إلى "متصل" (قد تحتاج لتحديث الصفحة)</p>
+        </div>
+        <% } %>
+
+        <!-- ─── Stats ─── -->
+        <div class="stats">
+            <div class="stat-card">
+                <h3>إجمالي الطلبات</h3>
+                <div class="stat-num"><%= orders.length %></div>
+            </div>
+            <div class="stat-card">
+                <h3>🔔 جاهز للتأكيد</h3>
+                <div class="stat-num" style="color: var(--primary);">
+                    <%= orders.filter(o => o.status === 'READY_FOR_CONFIRMATION').length %>
+                </div>
+            </div>
+            <div class="stat-card">
+                <h3>🍳 قيد التحضير</h3>
+                <div class="stat-num" style="color: #5d9cf0;">
+                    <%= orders.filter(o => o.status === 'PREPARING').length %>
+                </div>
+            </div>
+            <div class="stat-card">
+                <h3>🚗 مع المندوب</h3>
+                <div class="stat-num" style="color: #9c88ff;">
+                    <%= orders.filter(o => o.status === 'WITH_COURIER').length %>
+                </div>
+            </div>
+        </div>
+
+        <!-- ─── Orders Table ─── -->
+        <table class="order-table">
+            <thead>
+                <tr>
+                    <th>#</th>
+                    <th>العميل</th>
+                    <th>الطلب</th>
+                    <th>السعر</th>
+                    <th>الحالة</th>
+                    <th>الوقت</th>
+                    <th>الوصف الصوتي</th>
+                </tr>
+            </thead>
+            <tbody>
+                <% if (orders.length === 0) { %>
+                    <tr>
+                        <td colspan="7" class="empty-state">🍽️ لا يوجد طلبات حالياً</td>
+                    </tr>
+                <% } %>
+                <% orders.forEach(order => { %>
+                    <%
+                        const statusMap = {
+                            'PENDING':                '🟡 جديد',
+                            'READY_FOR_CONFIRMATION': '🔔 جاهز للتأكيد',
+                            'PREPARING':              '🍳 قيد التحضير',
+                            'WITH_COURIER':           '🚗 مع المندوب',
+                            'DELIVERED':              '✅ تم التسليم'
+                        };
+                        const statusLabel = statusMap[order.status] || order.status;
+                    %>
+                    <tr class="order-row">
+                        <td style="font-weight:bold; color: var(--muted);">#<%= order.id %></td>
+                        <td>
+                            <div style="font-weight: bold;"><%= userMap[order.customerPhone] || 'عميل جديد' %></div>
+                            <div style="font-size:0.78rem; color:var(--muted);"><%= order.customerPhone.split('@')[0] %></div>
+                        </td>
+                        <td style="max-width:200px; line-height:1.4;"><%= order.productName %></td>
+                        <td style="white-space:nowrap;"><%= order.price %> ﷼</td>
+                        <td>
+                            <div class="status-label">
+                                <span class="badge badge-<%= order.status %>"><%= statusLabel %></span>
+                                <div class="status-actions">
+                                    <button class="btn-status <%= order.status === 'PREPARING' ? 'active' : '' %>" onclick="updateStatus(<%= order.id %>, 'PREPARING')">🍳 تحضير</button>
+                                    <button class="btn-status <%= order.status === 'WITH_COURIER' ? 'active' : '' %>" onclick="updateStatus(<%= order.id %>, 'WITH_COURIER')">🚗 مع المندوب</button>
+                                    <button class="btn-status <%= order.status === 'DELIVERED' ? 'active' : '' %>" onclick="updateStatus(<%= order.id %>, 'DELIVERED')">✅ تسليم</button>
+                                </div>
+                            </div>
+                        </td>
+                        <td style="color:var(--muted); font-size:0.85rem; white-space:nowrap;">
+                            <%= new Date(order.createdAt).toLocaleString('ar-EG', { hour: '2-digit', minute: '2-digit', day: '2-digit', month: 'short' }) %>
+                        </td>
+                        <td>
+                            <% if (order.voiceNote && order.voiceNote.startsWith('/recordings/')) { %>
+                                <div class="audio-wrap">
+                                    <span>🎙️</span>
+                                    <audio controls>
+                                        <source src="<%= order.voiceNote %>" type="audio/ogg">
+                                    </audio>
+                                </div>
+                            <% } else { %>
+                                <span style="color:#475569; font-size:0.8rem;">—</span>
+                            <% } %>
+                        </td>
+                    </tr>
+                <% }); %>
+            </tbody>
+        </table>
+    </div>
+
+    <script>
+        // ─── Auto-refresh countdown ───
+        let secs = 30;
+        const el = document.getElementById('countdown');
+        setInterval(() => {
+            secs--;
+            if (el) el.textContent = secs;
+            if (secs <= 0) location.reload();
+        }, 1000);
+
+        // ─── Status update ───
+        async function updateStatus(orderId, newStatus) {
+            try {
+                const response = await fetch(`/orders/${orderId}/status`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ status: newStatus })
+                });
+                const result = await response.json();
+                if (result.success) {
+                    location.reload();
+                } else {
+                    alert('خطأ في تحديث الحالة: ' + result.error);
+                }
+            } catch (error) {
+                alert('حدث خطأ أثناء تحديث الحالة.');
+            }
+        }
+    </script>
+</body>
+</html>
