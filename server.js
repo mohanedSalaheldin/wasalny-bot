@@ -218,7 +218,7 @@ async function startBot() {
                             productName = details.products.map(p => {
                                 const qty = (p.quantity && p.quantity > 1) ? `${p.quantity}x ` : '';
                                 return `${qty}${p.name || p.title || 'منتج'}`;
-                            }).join('، ');
+                            }).join('\n- ');
                         }
                     } catch (orderErr) {
                         console.error('⚠️ getOrderDetails failed, using item count fallback:', orderErr.message);
