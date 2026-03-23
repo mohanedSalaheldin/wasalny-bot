@@ -122,6 +122,37 @@ async function startBot() {
         console.log('🤖 Connecting to WhatsApp...');
         sock.ev.on('creds.update', saveCreds);
 
+        // Registry for LID to Phone mapping
+        const lidToPhoneMap = new Map();
+
+        sock.ev.on('contacts.upsert', contacts => {
+            contacts.forEach(c => {
+                if (c.id && c.id.endsWith('@lid') && c.id.split('@')[0].includes(':')) {
+                    // This is an LID with a linked phone
+                    const cleanLid = c.id.split(':')[0];
+                    const phone = cleanLid; // Fallback
+                    // Sometimes PN is in the contact object
+                }
+            });
+        });
+
+        sock.ev.on('contacts.update', updates => {
+            for (const update of updates) {
+                // Determine potential LID and Phone Number
+                const id = update.id;
+                const pn = update.pn || update.phoneNumber;
+
+                if (id && id.endsWith('@lid')) {
+                    const cleanLid = id.split('@')[0].split(':')[0];
+                    if (pn) {
+                        const cleanPhone = pn.split('@')[0];
+                        lidToPhoneMap.set(cleanLid, cleanPhone);
+                        console.log(`🔗 Mapped LID: ${cleanLid} -> Phone: ${cleanPhone}`);
+                    }
+                }
+            }
+        });
+
         sock.ev.on('connection.update', (update) => {
             const { connection, lastDisconnect, qr } = update;
             if (qr) {
@@ -185,8 +216,25 @@ async function startBot() {
             };
 
             try {
+                const cleanJid = from.split('@')[0].split(':')[0];
+
                 // ── Get or create user ──
                 let user = await prisma.user.findUnique({ where: { phone: from } });
+
+                // ── Active/Passive LID Resolution Logic ──
+                if (from.endsWith('@lid')) {
+                    // Note: Active onWhatsApp query is disabled as LIDs are no longer supported there
+                    // We rely on the lidToPhoneMap populated via contacts.update
+                    if (!lidToPhoneMap.has(cleanJid)) {
+                        // Check if the message itself contains the mapping (rare but possible in context)
+                        const contextInfo = msg.message?.extendedTextMessage?.contextInfo ||
+                            msg.message?.imageMessage?.contextInfo || {};
+                        if (contextInfo.externalAdReply?.sourceId) {
+                            // Some ads/catalogs reveal IDs - we can log this for future research
+                        }
+                    }
+                }
+
                 if (!user) {
                     user = await prisma.user.create({
                         data: { phone: from, role: 'CUSTOMER', state: 'WAITING_FOR_NAME' }
@@ -329,26 +377,34 @@ async function startBot() {
                                 console.warn('⚠️ Admin group not found! Make sure group name is exactly: "Admin (just for testing)"');
                             } else {
                                 // ── Fix: extract real phone number from JID ──
-                                // from might be "2015XXXX@s.whatsapp.net" or "208XXXXX@lid" (LID)
-                                let displayPhone;
-                                if (from.endsWith('@s.whatsapp.net')) {
-                                    displayPhone = from.split('@')[0].split(':')[0];
-                                } else {
-                                    // LID-based — look for linked phone in msg context
-                                    const rawPhone = msg.key?.pushname || from.split('@')[0];
-                                    displayPhone = `(LID) ${rawPhone}`;
+                                let cleanJid = from.split('@')[0].split(':')[0];
+                                let displayPhone = cleanJid;
+                                let contactLink = `https://wa.me/${displayPhone}`;
+                                
+                                if (from.endsWith('@lid')) {
+                                    if (lidToPhoneMap.has(cleanJid)) {
+                                        // Case: We successfully resolved LID to Phone!
+                                        displayPhone = lidToPhoneMap.get(cleanJid);
+                                        contactLink = `https://wa.me/${displayPhone}`;
+                                        console.log(`✅ Resolved LID ${cleanJid} to ${displayPhone} for receipt.`);
+                                    } else {
+                                        // Case: Still an LID - Use "Blue Number" Workaround
+                                        displayPhone = from; // Sends the full string "208761834704984@lid"
+                                        contactLink = `(اضغط على المعرف أعلاه للمراسلة فوراً)`;
+                                    }
                                 }
 
                                 const now = new Date().toLocaleString('ar-EG');
                                 const receipt =
                                     `----------------------------\n` +
-                                    `      🍔 *WASALNY RECEIPT* 🍔\n` +
+                                    `   🍔 *WASALNY RECEIPT* 🍔\n` +
                                     `----------------------------\n` +
                                     `📅 *التوقيت:* ${now}\n` +
                                     `📦 *رقم الطلب:* #${pendingOrder.id}\n` +
                                     `----------------------------\n` +
-                                    `👤 *العميل:* ${user.name}\n` +
+                                    `👤 *العميل:* ${user.name} (@${from.split('@')[0]})\n` +
                                     `📞 *الهاتف:* ${displayPhone}\n` +
+                                    `🔗 *رابط التواصل:* ${contactLink}\n` +
                                     `----------------------------\n` +
                                     `📝 *الطلب:*\n- ${pendingOrder.productName}\n` +
                                     `----------------------------\n` +
@@ -358,7 +414,10 @@ async function startBot() {
 
                                 // Step 1: Send text receipt
                                 console.log('📨 Sending receipt to admin group:', adminGroup.id);
-                                await sock.sendMessage(adminGroup.id, { text: receipt });
+                                await sock.sendMessage(adminGroup.id, { 
+                                    text: receipt,
+                                    mentions: [from] // This makes the customer clickable in the group!
+                                });
                                 console.log('✅ Text receipt sent.');
 
                                 // Step 2: Send the audio buffer directly (not re-reading file)
