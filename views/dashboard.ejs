@@ -31,7 +31,7 @@
             display: flex;
             justify-content: space-between;
             align-items: center;
-            margin-bottom: 36px;
+            margin-bottom: 24px;
             padding-bottom: 20px;
             border-bottom: 1px solid var(--border);
         }
@@ -44,6 +44,44 @@
             background-clip: text;
         }
         .conn-status { display: flex; align-items: center; gap: 12px; }
+
+        /* ─── Tabs ─── */
+        .tabs {
+            display: flex;
+            gap: 12px;
+            margin-bottom: 28px;
+            background: rgba(255,255,255,0.03);
+            padding: 6px;
+            border-radius: 12px;
+            width: fit-content;
+            border: 1px solid var(--border);
+        }
+        .tab-btn {
+            padding: 10px 24px;
+            border-radius: 8px;
+            border: none;
+            background: transparent;
+            color: var(--muted);
+            cursor: pointer;
+            font-family: 'Tajawal', sans-serif;
+            font-weight: 500;
+            transition: all 0.2s;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+        .tab-btn.active {
+            background: var(--primary);
+            color: white;
+            box-shadow: 0 4px 12px rgba(255, 71, 87, 0.3);
+        }
+        .tab-content { display: none; }
+        .tab-content.active { display: block; animation: fadeIn 0.3s ease; }
+
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(10px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
 
         /* ─── Stats ─── */
         .stats {
@@ -62,6 +100,35 @@
         }
         .stat-card h3 { margin: 0 0 10px; font-size: 0.9rem; color: var(--muted); }
         .stat-num { font-size: 2rem; font-weight: 700; }
+
+        /* ─── Charts ─── */
+        .charts-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(400px, 1fr));
+            gap: 24px;
+            margin-top: 24px;
+        }
+        .chart-box {
+            background: var(--card-bg);
+            border: 1px solid var(--border);
+            border-radius: 20px;
+            padding: 24px;
+            height: 480px; /* Fixed height to prevent infinite expansion */
+            display: flex;
+            flex-direction: column;
+        }
+        .chart-box h3 { 
+            margin-top: 0; 
+            margin-bottom: 20px; 
+            font-size: 1.1rem; 
+            border-right: 4px solid var(--primary); 
+            padding-right: 12px; 
+        }
+        .chart-container {
+            flex: 1;
+            position: relative;
+            min-height: 0; /* Crucial for flex children and Chart.js */
+        }
 
         /* ─── QR Card ─── */
         .qr-card {
@@ -185,6 +252,7 @@
         }
         #countdown { color: var(--accent); font-weight: bold; }
     </style>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
 </head>
 <body>
     <div class="container">
@@ -208,6 +276,12 @@
             </div>
         </header>
 
+        <!-- ─── Tabs Navigation ─── -->
+        <div class="tabs">
+            <button class="tab-btn active" onclick="showTab('orders-tab')">📦 الطلبات والتحكم</button>
+            <button class="tab-btn" onclick="showTab('stats-tab')">📊 الإحصائيات</button>
+        </div>
+
         <!-- ─── QR Code ─── -->
         <% if (!botState.connected && botState.qr) { %>
         <div class="qr-card">
@@ -216,106 +290,262 @@
                 <img src="https://api.qrserver.com/v1/create-qr-code/?size=250x250&data=<%= encodeURIComponent(botState.qr) %>" alt="QR Code">
             </div>
             <p style="color: var(--muted);">افتح واتساب على هاتفك &laquo; الأجهزة المرتبطة &laquo; ربط جهاز</p>
-            <p style="font-size: 0.85rem; color: #64748b;">بعد المسح ستتحول الحالة إلى "متصل" (قد تحتاج لتحديث الصفحة)</p>
         </div>
         <% } %>
 
-        <!-- ─── Stats ─── -->
-        <div class="stats">
-            <div class="stat-card">
-                <h3>إجمالي الطلبات</h3>
-                <div class="stat-num"><%= orders.length %></div>
-            </div>
-            <div class="stat-card">
-                <h3>🔔 جاهز للتأكيد</h3>
-                <div class="stat-num" style="color: var(--primary);">
-                    <%= orders.filter(o => o.status === 'READY_FOR_CONFIRMATION').length %>
+        <!-- ─── ORDERS TAB CONTENT ─── -->
+        <div id="orders-tab" class="tab-content active">
+            <!-- ─── Summary Stats ─── -->
+            <div class="stats">
+                <div class="stat-card">
+                    <h3>إجمالي الطلبات</h3>
+                    <div class="stat-num"><%= orders.length %></div>
+                </div>
+                <div class="stat-card">
+                    <h3>🔔 جاهز للتأكيد</h3>
+                    <div class="stat-num" style="color: var(--primary);">
+                        <%= orders.filter(o => o.status === 'READY_FOR_CONFIRMATION').length %>
+                    </div>
+                </div>
+                <div class="stat-card">
+                    <h3>🍳 قيد التحضير</h3>
+                    <div class="stat-num" style="color: #5d9cf0;">
+                        <%= orders.filter(o => o.status === 'PREPARING').length %>
+                    </div>
+                </div>
+                <div class="stat-card">
+                    <h3>🚗 مع المندوب</h3>
+                    <div class="stat-num" style="color: #9c88ff;">
+                        <%= orders.filter(o => o.status === 'WITH_COURIER').length %>
+                    </div>
                 </div>
             </div>
-            <div class="stat-card">
-                <h3>🍳 قيد التحضير</h3>
-                <div class="stat-num" style="color: #5d9cf0;">
-                    <%= orders.filter(o => o.status === 'PREPARING').length %>
+
+            <table class="order-table">
+                <thead>
+                    <tr>
+                        <th>#</th>
+                        <th>العميل</th>
+                        <th>الطلب</th>
+                        <th>السعر</th>
+                        <th>الحالة</th>
+                        <th>الوقت</th>
+                        <th>الوصف الصوتي</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <% if (orders.length === 0) { %>
+                        <tr>
+                            <td colspan="7" class="empty-state">🍽️ لا يوجد طلبات حالياً</td>
+                        </tr>
+                    <% } %>
+                    <% orders.forEach(order => { %>
+                        <%
+                            const statusMap = {
+                                'PENDING':                '🟡 جديد',
+                                'READY_FOR_CONFIRMATION': '🔔 جاهز للتأكيد',
+                                'PREPARING':              '🍳 قيد التحضير',
+                                'WITH_COURIER':           '🚗 مع المندوب',
+                                'DELIVERED':              '✅ تم التسليم'
+                            };
+                            const statusLabel = statusMap[order.status] || order.status;
+                        %>
+                        <tr class="order-row">
+                            <td style="font-weight:bold; color: var(--muted);">#<%= order.id %></td>
+                            <td>
+                                <div style="font-weight: bold;"><%= userMap[order.customerPhone] || 'عميل جديد' %></div>
+                                <div style="font-size:0.78rem; color:var(--muted);"><%= order.customerPhone.split('@')[0] %></div>
+                            </td>
+                            <td style="max-width:200px; line-height:1.4;"><%= order.productName %></td>
+                            <td style="white-space:nowrap;"><%= order.price %> جنيه</td>
+                            <td>
+                                <div class="status-label">
+                                    <span class="badge badge-<%= order.status %>"><%= statusLabel %></span>
+                                    <div class="status-actions">
+                                        <button class="btn-status <%= order.status === 'PREPARING' ? 'active' : '' %>" onclick="updateStatus(<%= order.id %>, 'PREPARING')">🍳 تحضير</button>
+                                        <button class="btn-status <%= order.status === 'WITH_COURIER' ? 'active' : '' %>" onclick="updateStatus(<%= order.id %>, 'WITH_COURIER')">🚗 مع المندوب</button>
+                                        <button class="btn-status <%= order.status === 'DELIVERED' ? 'active' : '' %>" onclick="updateStatus(<%= order.id %>, 'DELIVERED')">✅ تسليم</button>
+                                    </div>
+                                </div>
+                            </td>
+                            <td style="color:var(--muted); font-size:0.85rem; white-space:nowrap;">
+                                <%= new Date(order.createdAt).toLocaleString('ar-EG', { hour: '2-digit', minute: '2-digit', day: '2-digit', month: 'short' }) %>
+                            </td>
+                            <td>
+                                <% if (order.voiceNote && order.voiceNote.startsWith('/recordings/')) { %>
+                                    <div class="audio-wrap">
+                                        <span>🎙️</span>
+                                        <audio controls>
+                                            <source src="<%= order.voiceNote %>" type="audio/ogg">
+                                        </audio>
+                                    </div>
+                                <% } else { %>
+                                    <span style="color:#475569; font-size:0.8rem;">—</span>
+                                <% } %>
+                            </td>
+                        </tr>
+                    <% }); %>
+                </tbody>
+            </table>
+        </div>
+
+        <!-- ─── STATISTICS TAB CONTENT ─── -->
+        <div id="stats-tab" class="tab-content">
+            <div class="stats">
+                <div class="stat-card">
+                    <h3>طلبات اليوم</h3>
+                    <div id="stats-today-count" class="stat-num">0</div>
+                </div>
+                <div class="stat-card">
+                    <h3>دخل اليوم</h3>
+                    <div id="stats-today-revenue" class="stat-num" style="color: var(--accent);">0</div>
+                </div>
+                <div class="stat-card">
+                    <h3>طلبات الأسبوع</h3>
+                    <div id="stats-week-count" class="stat-num">0</div>
+                </div>
+                <div class="stat-card">
+                    <h3>طلبات الشهر</h3>
+                    <div id="stats-month-count" class="stat-num">0</div>
                 </div>
             </div>
-            <div class="stat-card">
-                <h3>🚗 مع المندوب</h3>
-                <div class="stat-num" style="color: #9c88ff;">
-                    <%= orders.filter(o => o.status === 'WITH_COURIER').length %>
+
+            <div class="charts-grid">
+                <div class="chart-box">
+                    <h3>حالة الطلبات العامة</h3>
+                    <div class="chart-container">
+                        <canvas id="statusChart"></canvas>
+                    </div>
+                </div>
+                <div class="chart-box">
+                    <h3>تطور الطلبات (آخر 7 أيام)</h3>
+                    <div class="chart-container">
+                        <canvas id="dailyChart"></canvas>
+                    </div>
                 </div>
             </div>
         </div>
 
-        <!-- ─── Orders Table ─── -->
-        <table class="order-table">
-            <thead>
-                <tr>
-                    <th>#</th>
-                    <th>العميل</th>
-                    <th>الطلب</th>
-                    <th>السعر</th>
-                    <th>الحالة</th>
-                    <th>الوقت</th>
-                    <th>الوصف الصوتي</th>
-                </tr>
-            </thead>
-            <tbody>
-                <% if (orders.length === 0) { %>
-                    <tr>
-                        <td colspan="7" class="empty-state">🍽️ لا يوجد طلبات حالياً</td>
-                    </tr>
-                <% } %>
-                <% orders.forEach(order => { %>
-                    <%
-                        const statusMap = {
-                            'PENDING':                '🟡 جديد',
-                            'READY_FOR_CONFIRMATION': '🔔 جاهز للتأكيد',
-                            'PREPARING':              '🍳 قيد التحضير',
-                            'WITH_COURIER':           '🚗 مع المندوب',
-                            'DELIVERED':              '✅ تم التسليم'
-                        };
-                        const statusLabel = statusMap[order.status] || order.status;
-                    %>
-                    <tr class="order-row">
-                        <td style="font-weight:bold; color: var(--muted);">#<%= order.id %></td>
-                        <td>
-                            <div style="font-weight: bold;"><%= userMap[order.customerPhone] || 'عميل جديد' %></div>
-                            <div style="font-size:0.78rem; color:var(--muted);"><%= order.customerPhone.split('@')[0] %></div>
-                        </td>
-                        <td style="max-width:200px; line-height:1.4;"><%= order.productName %></td>
-                        <td style="white-space:nowrap;"><%= order.price %> ﷼</td>
-                        <td>
-                            <div class="status-label">
-                                <span class="badge badge-<%= order.status %>"><%= statusLabel %></span>
-                                <div class="status-actions">
-                                    <button class="btn-status <%= order.status === 'PREPARING' ? 'active' : '' %>" onclick="updateStatus(<%= order.id %>, 'PREPARING')">🍳 تحضير</button>
-                                    <button class="btn-status <%= order.status === 'WITH_COURIER' ? 'active' : '' %>" onclick="updateStatus(<%= order.id %>, 'WITH_COURIER')">🚗 مع المندوب</button>
-                                    <button class="btn-status <%= order.status === 'DELIVERED' ? 'active' : '' %>" onclick="updateStatus(<%= order.id %>, 'DELIVERED')">✅ تسليم</button>
-                                </div>
-                            </div>
-                        </td>
-                        <td style="color:var(--muted); font-size:0.85rem; white-space:nowrap;">
-                            <%= new Date(order.createdAt).toLocaleString('ar-EG', { hour: '2-digit', minute: '2-digit', day: '2-digit', month: 'short' }) %>
-                        </td>
-                        <td>
-                            <% if (order.voiceNote && order.voiceNote.startsWith('/recordings/')) { %>
-                                <div class="audio-wrap">
-                                    <span>🎙️</span>
-                                    <audio controls>
-                                        <source src="<%= order.voiceNote %>" type="audio/ogg">
-                                    </audio>
-                                </div>
-                            <% } else { %>
-                                <span style="color:#475569; font-size:0.8rem;">—</span>
-                            <% } %>
-                        </td>
-                    </tr>
-                <% }); %>
-            </tbody>
-        </table>
     </div>
 
     <script>
+        const ordersData = <%- JSON.stringify(orders) %>;
+
+        // ─── Tab Switching ───
+        function showTab(tabId) {
+            document.querySelectorAll('.tab-content').forEach(c => c.classList.remove('active'));
+            document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+            document.getElementById(tabId).classList.add('active');
+            event.target.classList.add('active');
+
+            if (tabId === 'stats-tab') {
+                renderCharts();
+            }
+        }
+
+        // ─── Stats Calculation ───
+        function calculateStats() {
+            const now = new Date();
+            const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+            const lastWeek = new Date(now.getTime() - 7 * 24 * 60 * 60 * 1000);
+            const lastMonth = new Date(now.getFullYear(), now.getMonth() - 1, now.getDate());
+
+            let todayCount = 0, todayRevenue = 0, weekCount = 0, monthCount = 0;
+
+            ordersData.forEach(o => {
+                const date = new Date(o.createdAt);
+                if (date >= today) {
+                    todayCount++;
+                    todayRevenue += o.price;
+                }
+                if (date >= lastWeek) weekCount++;
+                if (date >= lastMonth) monthCount++;
+            });
+
+            document.getElementById('stats-today-count').textContent = todayCount;
+            document.getElementById('stats-today-revenue').textContent = todayRevenue.toLocaleString() + ' جنيه';
+            document.getElementById('stats-week-count').textContent = weekCount;
+            document.getElementById('stats-month-count').textContent = monthCount;
+        }
+
+        // ─── Charts Rendering ───
+        let statusChartInstance = null;
+        let dailyChartInstance = null;
+
+        function renderCharts() {
+            calculateStats();
+
+            // Status Chart
+            const statusCounts = {
+                'PENDING': 0, 'READY_FOR_CONFIRMATION': 0, 'PREPARING': 0, 'WITH_COURIER': 0, 'DELIVERED': 0
+            };
+            ordersData.forEach(o => statusCounts[o.status] = (statusCounts[o.status] || 0) + 1);
+
+            const ctxStatus = document.getElementById('statusChart').getContext('2d');
+            if (statusChartInstance) statusChartInstance.destroy();
+            statusChartInstance = new Chart(ctxStatus, {
+                type: 'doughnut',
+                data: {
+                    labels: ['جديد', 'جاهز للتأكيد', 'قيد التحضير', 'مع المندوب', 'تم التسليم'],
+                    datasets: [{
+                        data: Object.values(statusCounts),
+                        backgroundColor: ['#ffa502', '#ff4757', '#5d9cf0', '#9c88ff', '#2ed573'],
+                        borderWidth: 0
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: {
+                        legend: { position: 'bottom', labels: { color: '#94a3b8', font: { family: 'Tajawal' } } }
+                    }
+                }
+            });
+
+            // Daily Chart (Last 7 Days)
+            const last7Days = [];
+            for (let i = 6; i >= 0; i--) {
+                const d = new Date();
+                d.setDate(d.getDate() - i);
+                last7Days.push(d.toLocaleDateString('ar-EG', { weekday: 'short' }));
+            }
+
+            const dailyCounts = new Array(7).fill(0);
+            ordersData.forEach(o => {
+                const date = new Date(o.createdAt);
+                const diff = Math.floor((new Date() - date) / (1000 * 60 * 60 * 24));
+                if (diff < 7) dailyCounts[6 - diff]++;
+            });
+
+            const ctxDaily = document.getElementById('dailyChart').getContext('2d');
+            if (dailyChartInstance) dailyChartInstance.destroy();
+            dailyChartInstance = new Chart(ctxDaily, {
+                type: 'bar',
+                data: {
+                    labels: last7Days,
+                    datasets: [{
+                        label: 'عدد الطلبات',
+                        data: dailyCounts,
+                        backgroundColor: 'rgba(255, 71, 87, 0.6)',
+                        borderColor: '#ff4757',
+                        borderWidth: 2,
+                        borderRadius: 8
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    scales: {
+                        y: { beginAtZero: true, grid: { color: 'rgba(255,255,255,0.05)' }, ticks: { color: '#94a3b8' } },
+                        x: { grid: { display: false }, ticks: { color: '#94a3b8' } }
+                    },
+                    plugins: {
+                        legend: { display: false }
+                    }
+                }
+            });
+        }
+
         // ─── Auto-refresh countdown ───
         let secs = 30;
         const el = document.getElementById('countdown');
