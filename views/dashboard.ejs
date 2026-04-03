@@ -401,6 +401,14 @@
                     <div id="stats-today-revenue" class="stat-num" style="color: var(--accent);">0</div>
                 </div>
                 <div class="stat-card">
+                    <h3>دخل الأسبوع</h3>
+                    <div id="stats-week-revenue" class="stat-num" style="color: var(--accent);">0</div>
+                </div>
+                <div class="stat-card">
+                    <h3>دخل الشهر</h3>
+                    <div id="stats-month-revenue" class="stat-num" style="color: var(--accent);">0</div>
+                </div>
+                <div class="stat-card">
                     <h3>طلبات الأسبوع</h3>
                     <div id="stats-week-count" class="stat-num">0</div>
                 </div>
@@ -450,7 +458,7 @@
             const lastWeek = new Date(now.getTime() - 7 * 24 * 60 * 60 * 1000);
             const lastMonth = new Date(now.getFullYear(), now.getMonth() - 1, now.getDate());
 
-            let todayCount = 0, todayRevenue = 0, weekCount = 0, monthCount = 0;
+            let todayCount = 0, todayRevenue = 0, weekCount = 0, weekRevenue = 0, monthCount = 0, monthRevenue = 0;
 
             ordersData.forEach(o => {
                 const date = new Date(o.createdAt);
@@ -458,14 +466,22 @@
                     todayCount++;
                     todayRevenue += o.price;
                 }
-                if (date >= lastWeek) weekCount++;
-                if (date >= lastMonth) monthCount++;
+                if (date >= lastWeek) {
+                    weekCount++;
+                    weekRevenue += o.price;
+                }
+                if (date >= lastMonth) {
+                    monthCount++;
+                    monthRevenue += o.price;
+                }
             });
 
             document.getElementById('stats-today-count').textContent = todayCount;
             document.getElementById('stats-today-revenue').textContent = todayRevenue.toLocaleString() + ' جنيه';
             document.getElementById('stats-week-count').textContent = weekCount;
+            document.getElementById('stats-week-revenue').textContent = weekRevenue.toLocaleString() + ' جنيه';
             document.getElementById('stats-month-count').textContent = monthCount;
+            document.getElementById('stats-month-revenue').textContent = monthRevenue.toLocaleString() + ' جنيه';
         }
 
         // ─── Charts Rendering ───
