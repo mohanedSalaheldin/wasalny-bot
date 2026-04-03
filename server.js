@@ -240,7 +240,7 @@ async function startBot() {
                         data: { phone: from, role: 'CUSTOMER', state: 'WAITING_FOR_NAME' }
                     });
                     await sock.sendMessage(from, {
-                        text: 'مرحباً بك في وصلني! 👋\nلخدمتك بشكل أفضل يرجى إرسال اسمك الكريم أولاً.'
+                        text: 'مرحباً بك في توصيل! 👋\nلخدمتك بشكل أفضل يرجى إرسال اسمك الكريم أولاً.'
                     });
                     return;
                 }
@@ -397,7 +397,7 @@ async function startBot() {
                                 const now = new Date().toLocaleString('ar-EG');
                                 const receipt =
                                     `----------------------------\n` +
-                                    `   🍔 *WASALNY RECEIPT* 🍔\n` +
+                                    `   🍔 *TAWSEEL RECEIPT* 🍔\n` +
                                     `----------------------------\n` +
                                     `📅 *التوقيت:* ${now}\n` +
                                     `📦 *رقم الطلب:* #${pendingOrder.id}\n` +
