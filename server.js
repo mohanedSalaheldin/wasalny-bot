@@ -240,7 +240,7 @@ async function startBot() {
                         data: { phone: from, role: 'CUSTOMER', state: 'WAITING_FOR_NAME' }
                     });
                     await sock.sendMessage(from, {
-                        text: 'مرحباً بك في وصلني! 👋\nلخدمتك بشكل أفضل يرجى إرسال اسمك الكريم أولاً.'
+                        text: 'مرحباً بك في توصيل! 👋\nلخدمتك بشكل أفضل يرجى إرسال اسمك الكريم أولاً.'
                     });
                     return;
                 }
@@ -361,87 +361,12 @@ async function startBot() {
 
                         await prisma.order.update({
                             where: { id: pendingOrder.id },
-                            data: { voiceNote: `/recordings/${fileName}`, status: 'READY_FOR_CONFIRMATION' }
+                            data: { voiceNote: `/recordings/${fileName}` }
                         });
-                        await prisma.user.update({ where: { phone: from }, data: { state: 'IDLE' } });
+                        await prisma.user.update({ where: { phone: from }, data: { state: 'WAITING_FOR_RECEIPT' } });
                         await sock.sendMessage(from, {
-                            text: 'شكراً لك! ✅ تم استلام وصف موقعك صوتياً.\nسيتواصل معك المندوب قريباً. 🚗'
+                            text: 'شكراً لك! ✅ تم استلام وصف موقعك صوتياً.\n\nلتأكيد طلبك النهائي، يرجى تحويل إجمالي المبلغ وإرسال **صورة إشعار الدفع** (سكرين شوت) من تطبيق بنكك 💳'
                         });
-
-                        // ── Admin Notification ──
-                        try {
-                            const groups = await sock.groupFetchAllParticipating();
-                            const adminGroup = Object.values(groups).find(g => g.subject === 'Admin (just for testing)');
-
-                            if (!adminGroup) {
-                                console.warn('⚠️ Admin group not found! Make sure group name is exactly: "Admin (just for testing)"');
-                            } else {
-                                // ── Fix: extract real phone number from JID ──
-                                let cleanJid = from.split('@')[0].split(':')[0];
-                                let displayPhone = cleanJid;
-                                let contactLink = `https://wa.me/${displayPhone}`;
-                                
-                                if (from.endsWith('@lid')) {
-                                    if (lidToPhoneMap.has(cleanJid)) {
-                                        // Case: We successfully resolved LID to Phone!
-                                        displayPhone = lidToPhoneMap.get(cleanJid);
-                                        contactLink = `https://wa.me/${displayPhone}`;
-                                        console.log(`✅ Resolved LID ${cleanJid} to ${displayPhone} for receipt.`);
-                                    } else {
-                                        // Case: Still an LID - Use "Blue Number" Workaround
-                                        displayPhone = from; // Sends the full string "208761834704984@lid"
-                                        contactLink = `(اضغط على المعرف أعلاه للمراسلة فوراً)`;
-                                    }
-                                }
-
-                                const now = new Date().toLocaleString('ar-EG');
-                                const receipt =
-                                    `----------------------------\n` +
-                                    `   🍔 *WASALNY RECEIPT* 🍔\n` +
-                                    `----------------------------\n` +
-                                    `📅 *التوقيت:* ${now}\n` +
-                                    `📦 *رقم الطلب:* #${pendingOrder.id}\n` +
-                                    `----------------------------\n` +
-                                    `👤 *العميل:* ${user.name} (@${from.split('@')[0]})\n` +
-                                    `📞 *الهاتف:* ${displayPhone}\n` +
-                                    `🔗 *رابط التواصل:* ${contactLink}\n` +
-                                    `----------------------------\n` +
-                                    `📝 *الطلب:*\n- ${pendingOrder.productName}\n` +
-                                    `----------------------------\n` +
-                                    `💰 *المجموع:* ${pendingOrder.price} جنيه\n` +
-                                    `----------------------------\n` +
-                                    `🎙️ *الوصف الصوتي مرفق أدناه*`;
-
-                                // Step 1: Send text receipt
-                                console.log('📨 Sending receipt to admin group:', adminGroup.id);
-                                await sock.sendMessage(adminGroup.id, { 
-                                    text: receipt,
-                                    mentions: [from] // This makes the customer clickable in the group!
-                                });
-                                console.log('✅ Text receipt sent.');
-
-                                // Step 2: Send the audio buffer directly (not re-reading file)
-                                console.log('🎙️ Sending voice note to admin group...');
-                                try {
-                                    await sock.sendMessage(adminGroup.id, {
-                                        audio: buffer, // use the buffer already in memory
-                                        mimetype: 'audio/ogg; codecs=opus',
-                                        ptt: true
-                                    });
-                                    console.log('✅ Voice note sent to admin group.');
-                                } catch (audioErr) {
-                                    console.error('❌ Voice note to admin failed:', audioErr.message);
-                                    // Fallback: send as regular audio file
-                                    await sock.sendMessage(adminGroup.id, {
-                                        audio: fs.readFileSync(path.join(folderPath, fileName)),
-                                        mimetype: 'audio/mpeg',
-                                        ptt: false
-                                    });
-                                }
-                            }
-                        } catch (err) {
-                            console.error('Admin notification failed:', err);
-                        }
 
                     } else {
                         // ❌ Wrong message type — smart response
@@ -456,6 +381,121 @@ async function startBot() {
                             hint = `وصلنا ردك، لكن نحتاج **رسالة صوتية** لتوصيلك بدقة 🎙️\nاضغط على المايك وقل: الحي، الشارع، وأي علامة مميزة قريبة منك.`;
                         }
                         await sock.sendMessage(from, { text: `عذراً يا غالي 🙏\n${hint}` });
+                    }
+                    return;
+                }
+
+                // ══════════════════════════════════════
+                // 3.5. State: WAITING_FOR_RECEIPT
+                // ══════════════════════════════════════
+                if (user.state === 'WAITING_FOR_RECEIPT') {
+                    const pendingOrder = await prisma.order.findFirst({
+                        where: { customerPhone: from, status: 'PENDING' },
+                        orderBy: { createdAt: 'desc' }
+                    });
+
+                    if (!pendingOrder) {
+                        await prisma.user.update({ where: { phone: from }, data: { state: 'IDLE' } });
+                        await sendCatalog(user.name || 'صديقنا');
+                        return;
+                    }
+
+                    if (msgType === 'imageMessage') {
+                        // ✅ Got the receipt!
+                        try {
+                            const buffer = await downloadMediaMessage(msg, 'buffer', {}, {
+                                logger,
+                                reuploadRequest: sock.updateMediaMessage
+                            });
+                            const fileName = `order_${pendingOrder.id}_receipt.jpg`;
+                            const folderPath = path.join(__dirname, 'public', 'receipts');
+                            if (!fs.existsSync(folderPath)) fs.mkdirSync(folderPath, { recursive: true });
+                            fs.writeFileSync(path.join(folderPath, fileName), buffer);
+
+                            await prisma.order.update({
+                                where: { id: pendingOrder.id },
+                                data: { receiptImage: `/receipts/${fileName}`, status: 'READY_FOR_CONFIRMATION' }
+                            });
+                            await prisma.user.update({ where: { phone: from }, data: { state: 'IDLE' } });
+                            await sock.sendMessage(from, {
+                                text: 'تم استلام الإشعار بنجاح! ✅\nتم تأكيد طلبك وسيتواصل معك المندوب قريباً. 🚗'
+                            });
+
+                            // ── Admin Notification ──
+                            try {
+                                const groups = await sock.groupFetchAllParticipating();
+                                const adminGroup = Object.values(groups).find(g => g.subject === 'Admin (just for testing)');
+
+                                if (!adminGroup) {
+                                    console.warn('⚠️ Admin group not found!');
+                                } else {
+                                    let cleanJid = from.split('@')[0].split(':')[0];
+                                    let displayPhone = cleanJid;
+                                    let contactLink = `https://wa.me/${displayPhone}`;
+                                    
+                                    if (from.endsWith('@lid')) {
+                                        if (lidToPhoneMap.has(cleanJid)) {
+                                            displayPhone = lidToPhoneMap.get(cleanJid);
+                                            contactLink = `https://wa.me/${displayPhone}`;
+                                        } else {
+                                            displayPhone = from; 
+                                            contactLink = `(اضغط على المعرف أعلاه للمراسلة فوراً)`;
+                                        }
+                                    }
+
+                                    const now = new Date().toLocaleString('ar-EG');
+                                    const receiptText =
+                                        `----------------------------\n` +
+                                        `   🍔 *TAWSEEL RECEIPT* 🍔\n` +
+                                        `----------------------------\n` +
+                                        `📅 *التوقيت:* ${now}\n` +
+                                        `📦 *رقم الطلب:* #${pendingOrder.id}\n` +
+                                        `----------------------------\n` +
+                                        `👤 *العميل:* ${user.name} (@${from.split('@')[0]})\n` +
+                                        `📞 *الهاتف:* ${displayPhone}\n` +
+                                        `🔗 *رابط التواصل:* ${contactLink}\n` +
+                                        `----------------------------\n` +
+                                        `📝 *الطلب:*\n- ${pendingOrder.productName}\n` +
+                                        `----------------------------\n` +
+                                        `💰 *المجموع:* ${pendingOrder.price} جنيه\n` +
+                                        `----------------------------\n` +
+                                        `📸 *تم استلام إشعار الدفع والوصف الصوتي (مرفقين أدناه)*`;
+
+                                    console.log('📨 Sending text receipt to admin group...');
+                                    await sock.sendMessage(adminGroup.id, { 
+                                        text: receiptText,
+                                        mentions: [from] 
+                                    });
+
+                                    // Send voice note
+                                    if (pendingOrder.voiceNote) {
+                                        console.log('🎙️ Sending voice note to admin...');
+                                        const voicePath = path.join(__dirname, 'public', pendingOrder.voiceNote.replace('/recordings/', 'recordings/'));
+                                        if (fs.existsSync(voicePath)) {
+                                            await sock.sendMessage(adminGroup.id, {
+                                                audio: fs.readFileSync(voicePath),
+                                                mimetype: 'audio/ogg; codecs=opus',
+                                                ptt: true
+                                            });
+                                        }
+                                    }
+
+                                    // Send receipt image
+                                    console.log('📸 Sending receipt image to admin...');
+                                    await sock.sendMessage(adminGroup.id, {
+                                        image: buffer,
+                                        caption: `صورة إشعار الدفع للطلب #${pendingOrder.id}`
+                                    });
+                                }
+                            } catch (err) {
+                                console.error('Admin notification failed:', err);
+                            }
+                        } catch (imgErr) {
+                            console.error('Error downloading image:', imgErr);
+                            await sock.sendMessage(from, { text: 'حدث خطأ في استلام الصورة، يرجى المحاولة مرة أخرى.' });
+                        }
+                    } else {
+                        await sock.sendMessage(from, { text: 'عذراً يا غالي 🙏\nيرجى إرسال **صورة إشعار الدفع** من تطبيق بنكك لتأكيد طلبك 💳' });
                     }
                     return;
                 }

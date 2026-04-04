@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>لوحة تحكم وصلني | طلبات المطعم</title>
+    <title>لوحة تحكم توصيل | طلبات المطعم</title>
     <link href="https://fonts.googleapis.com/css2?family=Tajawal:wght@400;500;700&display=swap" rel="stylesheet">
     <style>
         :root {
@@ -260,7 +260,7 @@
         <!-- ─── Header ─── -->
         <header>
             <div>
-                <h1>🍔 وصلني | لوحة التحكم</h1>
+                <h1>🍔 توصيل | لوحة التحكم</h1>
                 <div class="refresh-badge">تحديث تلقائي كل <span id="countdown">30</span> ثانية</div>
             </div>
             <div class="conn-status">
@@ -331,12 +331,13 @@
                         <th>الحالة</th>
                         <th>الوقت</th>
                         <th>الوصف الصوتي</th>
+                        <th>إشعار الدفع</th>
                     </tr>
                 </thead>
                 <tbody>
                     <% if (orders.length === 0) { %>
                         <tr>
-                            <td colspan="7" class="empty-state">🍽️ لا يوجد طلبات حالياً</td>
+                            <td colspan="8" class="empty-state">🍽️ لا يوجد طلبات حالياً</td>
                         </tr>
                     <% } %>
                     <% orders.forEach(order => { %>
@@ -379,6 +380,13 @@
                                             <source src="<%= order.voiceNote %>" type="audio/ogg">
                                         </audio>
                                     </div>
+                                <% } else { %>
+                                    <span style="color:#475569; font-size:0.8rem;">—</span>
+                                <% } %>
+                            </td>
+                            <td>
+                                <% if (order.receiptImage) { %>
+                                    <a href="<%= order.receiptImage %>" target="_blank" style="color: var(--accent); text-decoration: none; font-size: 0.85rem; border: 1px solid var(--accent); padding: 5px 10px; border-radius: 6px; display: inline-flex; align-items: center; gap: 4px; background: rgba(46,213,115,0.05); transition: all 0.2s;">📄 عرض</a>
                                 <% } else { %>
                                     <span style="color:#475569; font-size:0.8rem;">—</span>
                                 <% } %>

@@ -4,5 +4,5 @@ node_modules
 
 /generated/prisma
 auth_info_baileys
-
+dist
 public/recordings
